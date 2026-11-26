@@ -1,0 +1,57 @@
+<section class="mx-auto max-w-md py-8 sm:py-14">
+  <p-card [pt]="{ root: { class: 'overflow-hidden rounded-3xl border border-slate-200 shadow-xl shadow-indigo-100/60' } }">
+    <div class="p-5 sm:p-8">
+      <div class="mb-6 flex size-14 items-center justify-center rounded-2xl bg-indigo-600 text-2xl text-white shadow-lg shadow-indigo-200">B</div>
+      <p class="text-sm font-semibold uppercase tracking-[0.18em] text-indigo-600">Bem-vindo de volta</p>
+      <h1 class="mt-2 text-3xl font-bold tracking-tight text-slate-950">Entre na sua biblioteca</h1>
+      <p class="mt-2 text-slate-600">Faça login para acessar e organizar seus livros.</p>
+
+      @if (erro(); as mensagem) {
+        <p class="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">{{ mensagem }}</p>
+      }
+
+      <form class="mt-7 space-y-5" (submit)="entrar($event)">
+        <div>
+          <label for="usuario" class="mb-2 block text-sm font-medium text-slate-700">Usuário</label>
+          <input
+            id="usuario"
+            type="text"
+            autocomplete="username"
+            required
+            pInputText
+            class="w-full"
+            [value]="usuario()"
+            (input)="atualizarUsuario($event)"
+          />
+        </div>
+        <div>
+          <label for="senha" class="mb-2 block text-sm font-medium text-slate-700">Senha</label>
+          <input
+            id="senha"
+            type="password"
+            autocomplete="current-password"
+            required
+            pInputText
+            class="w-full"
+            [value]="senha()"
+            (input)="atualizarSenha($event)"
+          />
+        </div>
+        <p-button
+          class="block w-full"
+          [label]="carregando() ? 'Entrando...' : 'Entrar'"
+          icon="pi pi-sign-in"
+          type="submit"
+          [disabled]="carregando()"
+        />
+      </form>
+
+      @if (mostrarCredenciaisDemo) {
+        <p class="mt-6 rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-500">
+          Acesso local padrão: <strong>biblioteca</strong> / <strong>livros123</strong>.
+          Para produção, configure <code>AUTH_USER</code> e <code>AUTH_PASSWORD</code>.
+        </p>
+      }
+    </div>
+  </p-card>
+</section>

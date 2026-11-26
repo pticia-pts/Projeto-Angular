@@ -11,6 +11,16 @@ describe('ConfirmarExclusao', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(ConfirmarExclusao);
+    fixture.componentRef.setInput('livro', {
+      id: 1,
+      titulo: 'Livro de teste',
+      autor: 'Autora',
+      anoPublicacao: new Date(2020, 0, 1),
+      genero: 'Ficção',
+      lido: false,
+      avaliacao: 0,
+      comentario: '',
+    });
     component = fixture.componentInstance;
     await fixture.whenStable();
   });

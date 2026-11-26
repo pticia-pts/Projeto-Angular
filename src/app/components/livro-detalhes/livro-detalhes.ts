@@ -15,15 +15,32 @@ import { TagModule } from '@openng/optimus-ui/tag';
   templateUrl: './livro-detalhes.html',
 })
 export class LivroDetalhes {
-  private service = inject(LivroService);
-  private router = inject(Router);
-  private id = Number(inject(ActivatedRoute).snapshot.paramMap.get('id'));
+  private readonly service = inject(LivroService);
+  private readonly router = inject(Router);
+  private readonly id = Number(inject(ActivatedRoute).snapshot.paramMap.get('id'));
 
-  livro = computed(() => this.service.buscarPorId(this.id));
-  confirmando = signal(false);
+  readonly livro = computed(() => this.service.livros().find((livro) => livro.id === this.id));
+  readonly confirmando = signal(false);
+  readonly carregando = signal(true);
+
+  constructor() {
+    if (!Number.isSafeInteger(this.id) || this.id < 1) {
+      this.carregando.set(false);
+      return;
+    }
+    this.service.buscarPorId(this.id).subscribe({
+      next: () => this.carregando.set(false),
+      error: (error: unknown) => {
+        console.error('Não foi possível carregar os detalhes do livro.', error);
+        this.carregando.set(false);
+      },
+    });
+  }
 
   excluir(): void {
-    this.router.navigate(['/']);
-    this.service.excluir(this.id);
+    this.service.excluir(this.id).subscribe({
+      next: () => void this.router.navigate(['/livros']),
+      error: (error: unknown) => console.error('Não foi possível excluir o livro.', error),
+    });
   }
 }

@@ -1,0 +1,32 @@
+[
+  {
+    "id": 1,
+    "titulo": "Harry Potter e a Pedra Filosofal",
+    "autor": "J. K. Rowling",
+    "anoPublicacao": "1997-06-26T00:00:00.000Z",
+    "genero": "Fantasia",
+    "lido": true,
+    "avaliacao": 5,
+    "comentario": "Uma leitura incrível, com personagens marcantes e um mundo cativante."
+  },
+  {
+    "titulo": "Dom Casmurro",
+    "autor": "Machado de Assis",
+    "anoPublicacao": "1899-01-01",
+    "genero": "Romance",
+    "lido": false,
+    "avaliacao": 4,
+    "comentario": "",
+    "id": 2
+  },
+  {
+    "id": 3,
+    "titulo": "O Hobbit",
+    "autor": "J. R. R. Tolkien",
+    "anoPublicacao": "1937-01-01T00:00:00.000Z",
+    "genero": "Fantasia",
+    "lido": false,
+    "avaliacao": 0,
+    "comentario": ""
+  }
+]

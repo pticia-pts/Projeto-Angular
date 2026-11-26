@@ -1,16 +1,24 @@
-import { Component, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, ValidatorFn, Validators } from '@angular/forms';
+import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Livro } from '../../models/livro';
-import { LivroService } from '../../services/livro';
-import { AvaliacaoEstrelas } from '../avaliacao-estrelas/avaliacao-estrelas';
+import { FormField, form, required, validate } from '@angular/forms/signals';
 import { CardModule } from '@openng/optimus-ui/card';
 import { ButtonModule } from '@openng/optimus-ui/button';
-import { TagModule } from '@openng/optimus-ui/tag';
-import { FormsModule } from '@angular/forms';
 import { InputTextModule } from '@openng/optimus-ui/inputtext';
+import { NovoLivro } from '../../models/livro';
+import { LivroService } from '../../services/livro';
+import { AvaliacaoEstrelas } from '../avaliacao-estrelas/avaliacao-estrelas';
 
-function formatarData(data: Date): string {
+interface LivroFormModel {
+  titulo: string;
+  autor: string;
+  anoPublicacao: string;
+  genero: string;
+  lido: boolean;
+  avaliacao: number;
+  comentario: string;
+}
+
+function dataLocal(data: Date): string {
   const ano = String(data.getFullYear()).padStart(4, '0');
   const mes = String(data.getMonth() + 1).padStart(2, '0');
   const dia = String(data.getDate()).padStart(2, '0');
@@ -19,120 +27,110 @@ function formatarData(data: Date): string {
 
 function converterParaData(valor: string): Date {
   const [ano, mes, dia] = valor.split('-').map(Number);
-  const data = new Date(0);
-  data.setFullYear(ano, mes - 1, dia);
-  data.setHours(0, 0, 0, 0);
-  return data;
+  return new Date(ano, mes - 1, dia);
 }
-
-const dataPublicacaoValida: ValidatorFn = ({ value }) => {
-  if (typeof value !== 'string' || !value) {
-    return null;
-  }
-
-  const [ano, mes, dia] = value.split('-').map(Number);
-  const data = converterParaData(value);
-  const dataInvalida =
-    data.getFullYear() !== ano ||
-    data.getMonth() !== mes - 1 ||
-    data.getDate() !== dia;
-
-  if (dataInvalida) {
-    return { invalidDate: true };
-  }
-
-  return value > formatarData(new Date()) ? { futureDate: true } : null;
-};
 
 @Component({
   selector: 'app-livro-form',
-  imports: [ReactiveFormsModule, RouterLink, AvaliacaoEstrelas,CardModule,ButtonModule,TagModule, InputTextModule, FormsModule],
+  imports: [FormField, RouterLink, AvaliacaoEstrelas, CardModule, ButtonModule, InputTextModule],
   templateUrl: './livro-form.html',
 })
 export class LivroForm {
-  private fb = inject(FormBuilder);
-  private service = inject(LivroService);
-  private router = inject(Router);
-  private route = inject(ActivatedRoute);
+  private readonly service = inject(LivroService);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
-  readonly dataAtual = formatarData(new Date());
-
-  // null = modo adicionar | Livro = modo editar
-  livroAtual = signal<Livro | null>(null);
-
-  lido = signal(false);
-  avaliacao = signal(0);
-  confirmando = signal(false);
-
-  form = this.fb.nonNullable.group({
-    titulo: ['', Validators.required],
-    autor: ['', Validators.required],
-    anoPublicacao: [this.dataAtual, [Validators.required, dataPublicacaoValida]],
-    genero: ['', Validators.required],
-    comentario: [''],
+  readonly dataAtual = dataLocal(new Date());
+  readonly idEdicao = signal<number | null>(null);
+  readonly editando = computed(() => this.idEdicao() !== null);
+  readonly carregando = signal(false);
+  readonly salvando = signal(false);
+  readonly modelo = signal<LivroFormModel>({
+    titulo: '',
+    autor: '',
+    anoPublicacao: this.dataAtual,
+    genero: '',
+    lido: false,
+    avaliacao: 0,
+    comentario: '',
+  });
+  readonly form = form(this.modelo, (schema) => {
+    required(schema.titulo, { message: 'Informe o título.' });
+    required(schema.autor, { message: 'Informe o autor.' });
+    required(schema.anoPublicacao, { message: 'Informe a data de publicação.' });
+    required(schema.genero, { message: 'Informe o gênero.' });
+    validate(schema.anoPublicacao, ({ value }) => (
+      value() > this.dataAtual
+        ? { kind: 'futureDate', message: 'A data de publicação não pode ser futura.' }
+        : null
+    ));
   });
 
   constructor() {
     const idParam = this.route.snapshot.paramMap.get('id');
-
-    // Se a rota tem :id, estamos editando: carrega o livro e preenche o formulário
-    if (idParam) {
-      const livro = this.service.buscarPorId(Number(idParam));
-      if (!livro) {
-        this.router.navigate(['/']);
-        return;
-      }
-      this.livroAtual.set(livro);
-      this.form.patchValue({
-        ...livro,
-        anoPublicacao: formatarData(livro.anoPublicacao),
-      });
-      this.lido.set(livro.lido);
-      this.avaliacao.set(livro.avaliacao);
-    }
-  }
-
-  get editando(): boolean {
-    return this.livroAtual() !== null;
-  }
-
-  invalido(campo: 'titulo' | 'autor' | 'anoPublicacao' | 'genero'): boolean {
-    const c = this.form.controls[campo];
-    return c.invalid && (c.touched || c.dirty);
-  }
-
-  // ADICIONAR ou ALTERAR
-  salvar(): void {
-    if (this.form.invalid) {
-      this.form.markAllAsTouched();
+    if (idParam === null) return;
+    const id = Number(idParam);
+    if (!Number.isSafeInteger(id) || id < 1) {
+      void this.router.navigate(['/livros']);
       return;
     }
 
-    const valores = this.form.getRawValue();
-    const dados = {
-      ...valores,
-      anoPublicacao: converterParaData(valores.anoPublicacao),
-      lido: this.lido(),
-      avaliacao: this.avaliacao(), // mantida mesmo se "Não lido"
-    };
-
-    const livro = this.livroAtual();
-    if (livro) {
-      this.service.editar({ id: livro.id, ...dados });
-    } else {
-      this.service.adicionar(dados);
-    }
-
-    this.router.navigate(['/']);
+    this.idEdicao.set(id);
+    this.carregando.set(true);
+    this.service.buscarPorId(id).subscribe({
+      next: (livro) => {
+        this.modelo.set({
+          titulo: livro.titulo,
+          autor: livro.autor,
+          anoPublicacao: dataLocal(livro.anoPublicacao),
+          genero: livro.genero,
+          lido: livro.lido,
+          avaliacao: livro.avaliacao,
+          comentario: livro.comentario,
+        });
+        this.carregando.set(false);
+      },
+      error: (error: unknown) => {
+        console.error('Não foi possível carregar o livro para edição.', error);
+        this.carregando.set(false);
+        void this.router.navigate(['/livros']);
+      },
+    });
   }
 
-  // EXCLUIR (só disponível no modo edição)
-  excluir(): void {
-    const livro = this.livroAtual();
-    if (livro) {
-      this.service.excluir(livro.id);
+  atualizarAvaliacao(avaliacao: number): void {
+    this.modelo.update((atual) => ({ ...atual, avaliacao }));
+  }
+
+  atualizarLeitura(lido: boolean): void {
+    this.modelo.update((atual) => ({ ...atual, lido }));
+  }
+
+  salvar(event: SubmitEvent): void {
+    event.preventDefault();
+    if (!this.form().valid()) {
+      this.form().markAsTouched();
+      return;
     }
-    this.confirmando.set(false);
-    this.router.navigate(['/']);
+
+    const valores = this.modelo();
+    const dados: NovoLivro = {
+      ...valores,
+      anoPublicacao: converterParaData(valores.anoPublicacao),
+    };
+    const id = this.idEdicao();
+    this.salvando.set(true);
+    const requisicao = id === null
+      ? this.service.adicionar(dados)
+      : this.service.editar({ id, ...dados });
+
+    requisicao.subscribe({
+      next: () => void this.router.navigate(['/livros']),
+      error: (error: unknown) => {
+        console.error('Não foi possível salvar o livro.', error);
+        this.salvando.set(false);
+      },
+      complete: () => this.salvando.set(false),
+    });
   }
 }
